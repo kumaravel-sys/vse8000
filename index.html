@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Stock Trainer — Live NSE/BSE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body {font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin:0; padding:0; background:#f5f7fb; color:#111;}
+header {background:#0f1724; color:white; padding:12px 20px; display:flex; justify-content:space-between; align-items:center;}
+header h1 {margin:0; font-size:18px;}
+.container {padding:20px; max-width:1100px; margin:24px auto; background:white; border-radius:10px; box-shadow:0 6px 20px rgba(10,20,40,0.06);}
+.row {display:flex; gap:16px; align-items:flex-start;}
+input, button, select {padding:10px; border-radius:6px; border:1px solid #cbd5e1; font-size:14px;}
+button {cursor:pointer; background:#0f1724; color:white; border:none;}
+.hidden {display:none;}
+.left {flex:1;}
+.right {width:420px;}
+.search-suggestions {background:#fff; border:1px solid #e2e8f0; margin-top:6px; max-height:200px; overflow:auto; border-radius:6px;}
+.suggest-item {padding:8px; cursor:pointer; border-bottom:1px solid #f1f5f9;}
+.suggest-item:hover {background:#f8fafc;}
+table {width:100%; border-collapse:collapse; margin-top:12px;}
+th, td {text-align:left; padding:8px; border-bottom:1px solid #f1f5f9;}
+.card {padding:12px; border-radius:8px; background:#fff; box-shadow:0 4px 10px rgba(15,23,42,0.04);}
+.small {font-size:13px; color:#475569;}
+.top3 {background: linear-gradient(90deg,#fef3c7,#fecaca); padding:4px 8px; border-radius:6px; font-weight:600;}
+.danger {color:#dc2626;}
+footer {text-align:center; padding:16px; color:#475569; font-size:13px;}
+#chart {height:420px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Stock Trainer — Virtual NSE/BSE Trading</h1>
+</header>
+
+<main class="container">
+
+<!-- LOGIN -->
+<section id="view-login">
+  <h2>Login / Sign Up</h2>
+  <p class="small">Use any email & password (virtual). New accounts get ₹100,000 balance. Admin: <b>admin6@vse.com</b></p>
+  <div style="max-width:520px">
+    <input id="email" type="email" placeholder="Email" style="width:100%; margin-bottom:8px" />
+    <input id="password" type="password" placeholder="Password" style="width:100%; margin-bottom:8px" />
+    <div style="display:flex; gap:8px;">
+      <button id="btn-login">Login / Create account</button>
+      <button id="btn-guest" style="background:#334155">Guest (auto)</button>
+    </div>
+    <p id="login-msg" class="small" style="margin-top:10px;color:#475569"></p>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="view-dashboard" class="hidden">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h2>Dashboard</h2>
+    <div>
+      <span id="user-email" class="small"></span>
+      <button id="btn-logout" style="margin-left:12px;background:#ef4444">Logout</button>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <div class="left">
+      <!-- Search -->
+      <div class="card">
+        <div style="display:flex; gap:12px; align-items:center;">
+          <input id="search-input" placeholder="Type company name (e.g., TCS, RELIANCE)" style="flex:1" />
+          <button id="btn-search">Search</button>
+        </div>
+        <div id="suggestions" class="search-suggestions hidden"></div>
+      </div>
+
+      <!-- Stock Panel -->
+      <div id="stock-panel" class="card hidden" style="margin-top:12px">
+        <h3 id="stock-name">Select a company</h3>
+        <div id="chart"></div>
+        <div style="display:flex; gap:10px; margin-top:8px; align-items:center;">
+          <div class="small">Price: <b id="live-price">-</b></div>
+          <div class="small">Symbol: <b id="selected-symbol">-</b></div>
+          <div style="margin-left:auto; display:flex; gap:8px; align-items:center">
+            <input id="qty" type="number" min="1" value="1" style="width:100px"/>
+            <button id="btn-buy">Buy</button>
+            <button id="btn-sell" style="background:#ef4444">Sell</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Portfolio -->
+      <div class="card" style="margin-top:12px">
+        <h3>Portfolio</h3>
+        <div class="small">Balance: <b id="balance">-</b></div>
+        <table id="portfolio-table">
+          <thead><tr><th>Symbol</th><th>Qty</th><th>Avg Price</th><th>Curr Price</th><th>Value</th><th>Action</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right panel -->
+    <div class="right">
+      <div class="card">
+        <h3>Quick info</h3>
+        <div class="small">Initial virtual capital: <b>₹100,000</b></div>
+        <hr/>
+        <h4>Recent trades</h4>
+        <ul id="trade-log" style="max-height:260px; overflow:auto; padding-left:18px"></ul>
+      </div>
+
+      <div id="admin-link-card" class="card hidden" style="margin-top:12px">
+        <h3>Admin Panel</h3>
+        <div class="small">You are logged in as admin. <button id="btn-open-admin">Open Admin Panel</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ADMIN -->
+<section id="view-admin" class="hidden">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h2>Admin Panel</h2>
+    <div>
+      <span class="small">Admin: <b id="admin-email-label"></b></span>
+      <button id="btn-admin-back" style="margin-left:12px;background:#334155">Back</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>All users (sorted by profit)</h3>
+    <table id="admin-users-table">
+      <thead><tr><th>#</th><th>Email</th><th>Balance</th><th>Holdings Value</th><th>Total Value</th><th>Profit/Loss</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  Made for demo — virtual trades only. Finnhub API used for live quotes & search.
+</footer>
+
+<!-- Lightweight Charts -->
+<script src="https://unpkg.com/lightweight-charts@3.7.0/dist/lightweight-charts.standalone.production.js"></script>
+
+<!-- Firebase v9 -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, updateDoc } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDr_yQFo5DGNIBpAfOezVYyMd-wtiDwN9c",
+  authDomain: "myweb-cd0a2.firebaseapp.com",
+  projectId: "myweb-cd0a2",
+  storageBucket: "myweb-cd0a2.firebasestorage.app",
+  messagingSenderId: "699145381471",
+  appId: "1:699145381471:web:bc1736154ff0e1877c9dea"
+};
+const FINNHUB_API = "d3j8d1hr01qkv9juie90d3j8d1hr01qkv9juie9g";
+const ADMIN_EMAIL = "admin6@vse.com";
+const ADMIN_PASSWORD = "adminvse2k25";
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const viewLogin = document.getElementById('view-login');
+const viewDashboard = document.getElementById('view-dashboard');
+const viewAdmin = document.getElementById('view-admin');
+
+const btnLogin = document.getElementById('btn-login');
+const btnGuest = document.getElementById('btn-guest');
+const btnLogout = document.getElementById('btn-logout');
+
+const emailEl = document.getElementById('email');
+const pwdEl = document.getElementById('password');
+const loginMsg = document.getElementById('login-msg');
+
+const userEmailLabel = document.getElementById('user-email');
+const balanceEl = document.getElementById('balance');
+const portfolioTableBody = document.querySelector('#portfolio-table tbody');
+const tradeLog = document.getElementById('trade-log');
+
+const searchInput = document.getElementById('search-input');
+const btnSearch = document.getElementById('btn-search');
+const suggestionsBox = document.getElementById('suggestions');
+
+const stockPanel = document.getElementById('stock-panel');
+const stockNameEl = document.getElementById('stock-name');
+const selectedSymbolEl = document.getElementById('selected-symbol');
+const livePriceEl = document.getElementById('live-price');
+const qtyEl = document.getElementById('qty');
+const btnBuy = document.getElementById('btn-buy');
+const btnSell = document.getElementById('btn-sell');
+const chartDiv = document.getElementById('chart');
+
+const adminLinkCard = document.getElementById('admin-link-card');
+const btnOpenAdmin = document.getElementById('btn-open-admin');
+const adminUsersTableBody = document.querySelector('#admin-users-table tbody');
+const adminEmailLabel = document.getElementById('admin-email-label');
+const btnAdminBack = document.getElementById('btn-admin-back');
+
+let currentUser = null;
+let currentUserDoc = null;
+let selectedCompany = null;
+let chart = null;
+let candleSeries = null;
+let priceInterval = null;
+
+// ---------------- Helpers ----------------
+function show(view) {
+  viewLogin.classList.add('hidden');
+  viewDashboard.classList.add('hidden');
+  viewAdmin.classList.add('hidden');
+  view.classList.remove('hidden');
+}
+function money(x) { return '₹'+Number(x).toLocaleString('en-IN', {maximumFractionDigits:2}); }
+
+// ---------------- User Doc ----------------
+async function ensureUserDoc(uid, email) {
+  const ref = doc(db,'users',uid);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    const initial = {email,balance:100000,portfolio:{},trades:[],createdAt:Date.now()};
+    await setDoc(ref, initial);
+    return initial;
+  }
+  return snap.data();
+}
+
+// ---------------- Finnhub ----------------
+async function fetchFinnhubSearch(q) {
+  const res = await fetch(`https://finnhub.io/api/v1/search?q=${encodeURIComponent(q)}&token=${FINNHUB_API}`);
+  return await res.json();
+}
+async function fetchFinnhubQuote(symbol) {
+  const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API}`);
+  return await res.json();
+}
+async function fetchFinnhubCandles(symbol, interval='1') {
+  const now = Math.floor(Date.now()/1000);
+  const from = now - 60*60*24*7; // last 7 days
+  const res = await fetch(`https://finnhub.io/api/v1/stock/candle?symbol=${symbol}&resolution=${interval}&from=${from}&to=${now}&token=${FINNHUB_API}`);
+  return await res.json();
+}
+
+// ---------------- Chart ----------------
+async function renderChart(symbol) {
+  chartDiv.innerHTML='';
+  chart = LightweightCharts.createChart(chartDiv,{width:chartDiv.clientWidth,height:420,rightPriceScale:{borderColor:'#ccc'},timeScale:{borderColor:'#ccc'}});
+  candleSeries = chart.addCandlestickSeries();
+  const data = await fetchFinnhubCandles(symbol,'15');
+  if(data.s) {
+    const candles=[];
+    for(let i=0;i<data.t.length;i++){
+      candles.push({time:data.t[i],open:data.o[i],high:data.h[i],low:data.l[i],close:data.c[i]});
+    }
+    candleSeries.setData(candles);
+  }
+}
+
+// ---------------- Update Price Loop ----------------
+async function updatePriceLoop(symbol) {
+  if(priceInterval) clearInterval(priceInterval);
+  async function tick() {
+    try{
+      const q = await fetchFinnhubQuote(symbol);
+      const p = q.c || 0;
+      livePriceEl.textContent = p ? money(p) : '-';
+    } catch(e){ livePriceEl.textContent='-'; }
+  }
+  await tick();
+  priceInterval=setInterval(tick,5000);
+}
+
+// ---------------- Select Company ----------------
+function selectCompany(item) {
+  selectedCompany=item;
+  const sym=item.symbol;
+  selectedSymbolEl.textContent=sym;
+  stockNameEl.textContent=item.description;
+  stockPanel.classList.remove('hidden');
+  renderChart(sym);
+  updatePriceLoop(sym);
+}
+
+// ---------------- Portfolio ----------------
+async function refreshPortfolio() {
+  if(!currentUserDoc) return;
+  balanceEl.textContent = money(currentUserDoc.balance);
+  const tbody = portfolioTableBody;
+  tbody.innerHTML='';
+  const keys = Object.keys(currentUserDoc.portfolio||{});
+  for(const sym of keys){
+    const holding = currentUserDoc.portfolio[sym];
+    const q = await fetchFinnhubQuote(sym);
+    const curr = q.c||0;
+    const value = curr*holding.qty;
+    const tr = document.createElement('tr');
+    tr.innerHTML=`<td>${sym}</td><td>${holding.qty}</td><td>${holding.avgPrice.toFixed(2)}</td><td>${curr.toFixed(2)}</td><td>${value.toFixed(2)}</td><td><button data-sym="${sym}" class="btn-sell-portfolio">Sell</button></td>`;
+    tbody.appendChild(tr);
+  }
+  document.querySelectorAll('.btn-sell-portfolio').forEach(btn=>{
+    btn.addEventListener('click',()=>buySellPortfolio(btn.dataset.sym,'sell'));
+  });
+}
+
+// ---------------- Trade ----------------
+async function buySellPortfolio(symbol,action){
+  const qty = Number(prompt('Enter quantity for '+action));
+  if(!qty || qty<=0) return;
+  const priceData = await fetchFinnhubQuote(symbol);
+  const price = priceData.c||0;
+  if(action==='buy'){
+    if(currentUserDoc.balance < price*qty){alert('Insufficient balance'); return;}
+    currentUserDoc.balance -= price*qty;
+    if(!currentUserDoc.portfolio[symbol]) currentUserDoc.portfolio[symbol]={qty:0,avgPrice:0};
+    const h = currentUserDoc.portfolio[symbol];
+    const newQty=h.qty+qty;
+    h.avgPrice=(h.avgPrice*h.qty+price*qty)/newQty;
+    h.qty=newQty;
+    currentUserDoc.trades.push({symbol,qty,price,action,time:Date.now()});
+  } else {
+    if(!currentUserDoc.portfolio[symbol] || currentUserDoc.portfolio[symbol].qty<qty){alert('Not enough holdings'); return;}
+    const h = currentUserDoc.portfolio[symbol];
+    h.qty -= qty;
+    currentUserDoc.balance += price*qty;
+    currentUserDoc.trades.push({symbol,qty,price,action,time:Date.now()});
+    if(h.qty===0) delete currentUserDoc.portfolio[symbol];
+  }
+  await updateDoc(doc(db,'users',currentUser.uid),currentUserDoc);
+  refreshPortfolio();
+  refreshTradeLog();
+}
+
+// ---------------- Trade Log ----------------
+function refreshTradeLog(){
+  tradeLog.innerHTML='';
+  if(!currentUserDoc.trades) return;
+  const sorted = [...currentUserDoc.trades].sort((a,b)=>b.time-a.time);
+  for(const t of sorted){
+    const li=document.createElement('li');
+    li.textContent=`[${new Date(t.time).toLocaleTimeString()}] ${t.action.toUpperCase()} ${t.qty} of ${t.symbol} @ ${money(t.price)}`;
+    tradeLog.appendChild(li);
+  }
+}
+
+// ---------------- SEARCH ----------------
+searchInput.addEventListener('input',async()=>{
+  const val=searchInput.value.trim();
+  if(!val){suggestionsBox.classList.add('hidden'); return;}
+  const data = await fetchFinnhubSearch(val);
+  suggestionsBox.innerHTML='';
+  if(data.count>0){
+    for(const item of data.result){
+      const div=document.createElement('div');
+      div.classList.add('suggest-item');
+      div.textContent=`${item.description} (${item.symbol})`;
+      div.addEventListener('click',()=>{selectCompany(item); suggestionsBox.classList.add('hidden'); searchInput.value='';});
+      suggestionsBox.appendChild(div);
+    }
+    suggestionsBox.classList.remove('hidden');
+  }
+});
+
+// ---------------- LOGIN ----------------
+btnLogin.addEventListener('click',async()=>{
+  const email=emailEl.value.trim();
+  const pwd=pwdEl.value.trim();
+  if(!email || !pwd){loginMsg.textContent='Enter email & password'; return;}
+  try{
+    await signInWithEmailAndPassword(auth,email,pwd);
+  }catch(e){
+    // create
+    try{ await createUserWithEmailAndPassword(auth,email,pwd); }catch(e){ loginMsg.textContent=e.message; return; }
+  }
+});
+
+btnGuest.addEventListener('click',async()=>{
+  const rand='guest'+Date.now()+'@vse.com';
+  const pwd='guest123';
+  try{ await createUserWithEmailAndPassword(auth,rand,pwd); }catch(e){}
+  try{ await signInWithEmailAndPassword(auth,rand,pwd); }catch(e){}
+});
+
+btnLogout.addEventListener('click',()=>signOut(auth));
+
+onAuthStateChanged(auth,async user=>{
+  if(user){
+    currentUser=user;
+    currentUserDoc = await ensureUserDoc(user.uid,user.email);
+    userEmailLabel.textContent = user.email;
+    refreshPortfolio();
+    refreshTradeLog();
+    show(viewDashboard);
+    if(user.email===ADMIN_EMAIL) adminLinkCard.classList.remove('hidden');
+  } else show(viewLogin);
+});
+
+// ---------------- BUY / SELL ----------------
+btnBuy.addEventListener('click',()=>buySellPortfolio(selectedCompany.symbol,'buy'));
+btnSell.addEventListener('click',()=>buySellPortfolio(selectedCompany.symbol,'sell'));
+
+// ---------------- ADMIN ----------------
+btnOpenAdmin.addEventListener('click',async()=>{
+  show(viewAdmin);
+  adminEmailLabel.textContent=currentUser.email;
+  adminUsersTableBody.innerHTML='';
+  const snaps = await getDocs(collection(db,'users'));
+  const users=[];
+  for(const d of snaps.docs){
+    const data=d.data();
+    let holdingsVal=0;
+    for(const sym in data.portfolio){
+      const h = data.portfolio[sym];
+      const q=await fetchFinnhubQuote(sym);
+      holdingsVal += (q.c||0)*h.qty;
+    }
+    const total=data.balance+holdingsVal;
+    users.push({...data,total,holdingsVal});
+  }
+  users.sort((a,b)=>b.total-a.total);
+  users.forEach((u,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td>${u.email}</td><td>${money(u.balance)}</td><td>${money(u.holdingsVal)}</td><td>${money(u.total)}</td><td class="${u.total>100000?'top3':''}">${money(u.total-100000)}</td>`;
+    adminUsersTableBody.appendChild(tr);
+  });
+});
+btnAdminBack.addEventListener('click',()=>show(viewDashboard));
+
+</script>
+</body>
+</html>
